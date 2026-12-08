@@ -157,3 +157,21 @@ grant insert (payment_link_id, customer_name, amount, gcash_reference, proof_ima
 grant select, update, delete on public.payments to authenticated;
 
 grant usage on schema public to anon, authenticated;
+
+
+-- Prevent duplicate GCash transaction references, including concurrent submissions.
+create unique index if not exists payments_gcash_reference_unique
+on public.payments (gcash_reference)
+where gcash_reference is not null and gcash_reference <> '';
+
+-- The server stores proofs in a private bucket and serves short-lived signed URLs.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('payment-proofs', 'payment-proofs', false, 5242880,
+        array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update
+set public = false,
+    file_size_limit = 5242880,
+    allowed_mime_types = array['image/jpeg','image/png','image/webp'];
+
+-- Trigger function is only invoked by the database trigger, not directly by API roles.
+revoke all on function public.prepare_public_payment() from public, anon, authenticated;
