@@ -15,7 +15,7 @@ module.exports=async(req,res)=>{
    const m=String(b.proof_data_url).match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
    const buffer=Buffer.from(m[2],"base64");if(buffer.length>5*1024*1024)return res.status(413).json({ok:false,error:"Proof image must be 5 MB or smaller"});
    const ext=m[1]==="jpeg"?"jpg":m[1],path=Date.now()+"-"+crypto.randomBytes(12).toString("hex")+"."+ext;
-   await storageUpload(path,buffer,"image/"+m[1]);
+   await storageUpload("payment-proofs",path,buffer,"image/"+m[1]);
    const rows=await rest("payments?select=id,status,created_at",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({payment_link_id:link.id,customer_name:name,amount:link.amount,gcash_reference:ref,proof_image_url:path,status:"pending"})});
    return res.status(201).json({ok:true,payment:{id:rows[0].id,status:rows[0].status,created_at:rows[0].created_at}});
   }
