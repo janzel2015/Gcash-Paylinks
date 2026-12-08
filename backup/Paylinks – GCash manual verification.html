@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Paylinks</title>
+<meta name="claude:search" content="Paylinks is a mobile-first manual GCash payment verification app. Merchants create link-to-pay pages with a GCash QR; customers upload a payment screenshot and reference number; an admin dashboard verifies or rejects payments. Data is saved on the phone. Similar to a payment link and proof-of-payment checker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f1f5fb;--card:#fff;--tx:#0f1b3d;--mut:#64708a;--pri:#0b5cff;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--soft:#dbe7ff;--line:#e2e8f3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1326;--card:#172040;--tx:#eef2ff;--mut:#9aa6c7;--soft:#1f2e5c;--line:#26335f}}
+:root[data-theme="dark"]{--bg:#0d1326;--card:#172040;--tx:#eef2ff;--mut:#9aa6c7;--soft:#1f2e5c;--line:#26335f}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--tx);font:16px/1.4 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;min-height:100vh;padding:12px 14px 92px}
+h1{font-size:22px;margin:6px 0 12px}h2{font-size:18px;margin:16px 0 8px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 1px 6px #0b1b4a14}
+.row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}.mut{color:var(--mut);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--soft);padding:10px;border-radius:16px}
+.stat{background:var(--card);border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:30px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;background:var(--pri);color:#fff}
+.ok{background:var(--ok)}.bad{background:none;border:1.5px solid var(--bad);color:var(--bad)}.ghost{background:none;border:1.5px solid var(--line);color:var(--pri)}
+.big{width:100%;padding:14px;font-size:17px;border-radius:14px}
+input,select{font:inherit;width:100%;padding:11px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);margin:4px 0 10px}
+label{font-size:13px;color:var(--mut)}
+.av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#4f46e5,#a855f7);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.amt{font-size:20px;font-weight:800}.chips{display:flex;gap:6px;overflow-x:auto}.chip{padding:6px 12px;border-radius:99px;border:1.5px solid var(--line);background:none;color:var(--tx);font-size:14px}.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.tag{font-size:12px;padding:3px 8px;border-radius:99px;font-weight:700}.t-pending{background:#fef3c7;color:#92400e}.t-verified{background:#dcfce7;color:#166534}.t-rejected{background:#fee2e2;color:#991b1b}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;max-width:480px;margin:0 auto;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;color:var(--mut);font-size:12px;padding:6px 0}nav button.on{color:var(--pri)}nav i{display:block;font-style:normal;font-size:20px}
+.pay{text-align:center}.pay .sum{background:var(--soft);border-radius:14px;padding:12px;text-align:left}.pay .sum div{display:flex;justify-content:space-between;margin:4px 0}
+.qr{width:180px;height:180px;margin:10px auto;display:block;background:#fff;border-radius:8px;padding:6px;object-fit:contain}
+.drop{border:2px dashed var(--pri);border-radius:12px;padding:12px;text-align:left;margin:10px 0}.shot{max-width:100%;max-height:260px;border-radius:10px;display:block;margin:8px auto}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:9}.modal>div{background:var(--card);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:16px;max-height:90vh;overflow:auto}
+.warn{background:#fef3c7;color:#92400e;padding:8px 10px;border-radius:10px;font-size:13px;margin:8px 0}
+.toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#0f1b3d;color:#fff;padding:10px 16px;border-radius:99px;z-index:10;font-size:14px}
+</style></head><body><div id="app"></div>
+<script>
+var KEY="paylinks_v1",S={links:[],pays:[],active:""},tab="dash",flt="all",mem=false;
+function load(){try{var r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){mem=true}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast("Storage full or blocked – changes not saved");return false}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function peso(n){return "₱"+Number(n).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function ago(t){var m=Math.floor((Date.now()-t)/6e4);return m<1?"Just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago"}
+function uid(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+function toast(m){var d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},2200)}
+function fakeQR(seed){var h=0,i;for(i=0;i<seed.length;i++)h=(h*31+seed.charCodeAt(i))>>>0;var n=21,c=9,s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><rect width="21" height="21" fill="#fff"/>';
+for(var y=0;y<n;y++)for(var x=0;x<n;x++){var f=(x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12);if(f)continue;h=(h*1664525+1013904223)>>>0;if(h>>>28<7)s+='<rect x="'+x+'" y="'+y+'" width="1" height="1"/>'}
+[[0,0],[14,0],[0,14]].forEach(function(p){s+='<path fill-rule="evenodd" d="M'+p[0]+' '+p[1]+'h7v7h-7zM'+(p[0]+1)+' '+(p[1]+1)+'v5h5v-5z"/><rect x="'+(p[0]+2)+'" y="'+(p[1]+2)+'" width="3" height="3"/>'});
+return "data:image/svg+xml;utf8,"+encodeURIComponent(s+"</svg>")}
+function shrink(file,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,720/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.7))};im.onerror=function(){toast("Could not read image")};im.src=r.result};r.readAsDataURL(file)}
+function route(){return location.hash==="#pay"?"pay":"admin"}
+function go(h){location.hash=h;render()}
+var shotData="",qrData="",done=null,poll=null;
+
+function render(){clearInterval(poll);var a=document.getElementById("app");a.innerHTML=route()==="pay"?payView():adminView();
+if(route()==="pay"&&done)poll=setInterval(function(){load();var p=S.pays.find(function(x){return x.id===done});if(p&&p.status!=="pending"){clearInterval(poll);render()}},2000)}
+
+function payView(){var L=S.links.find(function(l){return l.id===S.active})||S.links[S.links.length-1];
+if(!L)return '<div class="card pay"><h1>Paylinks</h1><p class="mut">No pay link found on this phone yet. Create one in the merchant app.</p><button class="big" onclick="go(\'admin\')">Open merchant app</button></div>';
+if(done){var p=S.pays.find(function(x){return x.id===done})||{status:"pending"};
+var msg={pending:["⏳","Payment submitted","Waiting for the merchant to verify. This page updates automatically."],verified:["✅","Payment verified","Thank you! Your payment was approved."],rejected:["❌","Payment rejected","The merchant could not match your payment. Please try again."]}[p.status];
+return '<div class="card pay"><h1>Paylinks</h1><div style="font-size:56px">'+msg[0]+'</div><h2>'+msg[1]+'</h2><p class="mut">'+msg[2]+'</p><p class="mut">Ref '+esc(L.ref)+'</p><button class="ghost big" onclick="done=null;shotData=\'\';render()">'+(p.status==="rejected"?"Try again":"Back")+'</button></div>'}
+return '<div class="card pay"><div class="row sp"><h1 style="margin:0">🔗 Paylinks</h1></div><h2>Final Payment &amp; Payout</h2><p class="mut" style="margin-top:-4px">Complete payment to release your payout</p>'+
+'<div class="sum"><div><span class="mut">Package</span><b>'+esc(L.pkg)+'</b></div><div><span class="mut">Price</span><b style="color:var(--pri);font-size:20px">'+peso(L.price)+'</b></div><div><span class="mut">Reference</span><b>'+esc(L.ref)+'</b></div></div>'+
+'<div class="row sp" style="margin-top:14px"><b style="text-align:left">GCash</b><span class="tag t-verified">Recommended</span></div><p class="mut" style="margin:6px 0 0">Scan to Pay via GCash</p><img class="qr" src="'+(L.qr||fakeQR(L.ref))+'" alt="GCash QR"><p class="mut">Scan this QR using your GCash app to pay '+peso(L.price)+'</p>'+
+'<div style="text-align:left"><label>Your name</label><input id="cn" placeholder="Juan Dela Cruz"><label>GCash reference no. (13 digits)</label><input id="cr" inputmode="numeric" placeholder="e.g. 1234 567 890123"></div>'+
+'<div class="drop"><b>Upload payment screenshot</b><p class="mut" style="margin:4px 0">JPG/PNG • Proof of payment required</p><input type="file" accept="image/*" onchange="pickShot(this)">'+(shotData?'<img class="shot" src="'+shotData+'">':'')+'</div>'+
+'<button class="big" onclick="submitPay()">Verify Payment</button><p class="mut">🛡 Your payment is secured. The merchant verifies it manually.</p></div>'}
+
+function pickShot(i){if(i.files[0])shrink(i.files[0],function(d){shotData=d;var n=document.getElementById("cn").value,r=document.getElementById("cr").value;render();document.getElementById("cn").value=n;document.getElementById("cr").value=r})}
+function submitPay(){var L=S.links.find(function(l){return l.id===S.active})||S.links[S.links.length-1],n=document.getElementById("cn").value.trim(),r=document.getElementById("cr").value.replace(/\s/g,"");
+if(!n)return toast("Enter your name");if(r.length<8)return toast("Enter the GCash reference no.");if(!shotData)return toast("Upload your payment screenshot");
+var p={id:uid(),linkId:L.id,name:n,gref:r,price:L.price,pkg:L.pkg,ref:L.ref,shot:shotData,status:"pending",ts:Date.now()};load();S.pays.unshift(p);if(save()){done=p.id;shotData="";render()}}
+
+function adminView(){var c={pending:0,verified:0,rejected:0},td=new Date().setHours(0,0,0,0),t={pending:0,verified:0,rejected:0};
+S.pays.forEach(function(p){c[p.status]++;if(p.ts>=td)t[p.status]++});
+var h='';
+if(tab==="dash")h+='<h1>Admin Dashboard</h1><div class="stats">'+[["⏳","Pending","pending","var(--warn)"],["✅","Verified","verified","var(--ok)"],["❌","Rejected","rejected","var(--bad)"]].map(function(s){return '<div class="stat"><span class="mut">'+s[0]+' '+s[1]+'</span><b>'+c[s[2]]+'</b><span style="color:'+s[3]+';font-size:13px">+'+t[s[2]]+' today</span></div>'}).join("")+'</div><h2>Pending Verification</h2>'+(list("pending")||'<p class="mut">Nothing waiting. 🎉</p>');
+if(tab==="pays")h+='<h1>Payments</h1><div class="chips">'+["all","pending","verified","rejected"].map(function(f){return '<button class="chip'+(flt===f?" on":"")+'" onclick="flt=\''+f+'\';render()">'+f[0].toUpperCase()+f.slice(1)+'</button>'}).join("")+'</div>'+(list(flt)||'<p class="mut">No payments yet.</p>');
+if(tab==="links")h+=linksView();
+if(tab==="set")h+='<h1>Settings</h1><div class="card"><b>Test it on this phone</b><p class="mut">Loads a sample pay link and 3 pending payments so you can try Verify and Reject.</p><button class="big" onclick="demo()">Load demo data</button></div><div class="card"><b>Reset</b><p class="mut">Deletes all links and payments stored on this phone.</p><button class="bad big" onclick="if(confirm_()){S={links:[],pays:[],active:\'\'};save();render()}">Erase all data</button></div><p class="mut">Data is saved in this browser on your phone only'+(mem?' (storage blocked: this session only)':'')+'.</p>';
+return h+'<nav>'+[["dash","🏠","Dashboard"],["pays","📋","Payments"],["links","🔗","Links"],["set","⚙️","Settings"]].map(function(n){return '<button class="'+(tab===n[0]?"on":"")+'" onclick="tab=\''+n[0]+'\';render()"><i>'+n[1]+'</i>'+n[2]+'</button>'}).join("")+'</nav>'}
+var armed=false;function confirm_(){if(armed){armed=false;return true}armed=true;toast("Tap again to confirm");setTimeout(function(){armed=false},3000);return false}
+
+function list(f){var seen={};S.pays.forEach(function(p){seen[p.gref]=(seen[p.gref]||0)+1});
+return S.pays.filter(function(p){return f==="all"||p.status===f}).map(function(p){var ini=p.name.split(" ").map(function(w){return w[0]}).join("").slice(0,2).toUpperCase();
+return '<div class="card"><div class="row" onclick="detail(\''+p.id+'\')"><div class="av">'+esc(ini)+'</div><div style="flex:1"><b>'+esc(p.name)+'</b><div class="mut">GCash •••• '+esc(p.gref.slice(-4))+' • '+ago(p.ts)+'</div></div><span class="tag t-'+p.status+'">'+p.status+'</span></div><div class="row sp" style="margin-top:10px"><div><div class="amt">'+peso(p.price)+'</div><div class="mut">'+esc(p.ref)+'</div></div>'+(p.status==="pending"?'<div class="row"><button class="ok" onclick="setS(\''+p.id+'\',\'verified\')">Verify</button><button class="bad" onclick="setS(\''+p.id+'\',\'rejected\')">Reject</button></div>':'')+'</div>'+(seen[p.gref]>1?'<div class="warn">⚠ Reference no. used '+seen[p.gref]+' times</div>':'')+'</div>'}).join("")}
+function setS(id,s){load();var p=S.pays.find(function(x){return x.id===id});if(p){p.status=s;save()}closeM();render();toast(s==="verified"?"Payment verified":"Payment rejected")}
+function detail(id){var p=S.pays.find(function(x){return x.id===id});if(!p)return;var m=document.createElement("div");m.className="modal";m.id="m";m.onclick=function(e){if(e.target===m)closeM()};
+m.innerHTML='<div><div class="row sp"><b style="font-size:18px">'+esc(p.name)+'</b><button class="ghost" onclick="closeM()">✕</button></div><p class="mut">Amount '+peso(p.price)+' • '+esc(p.pkg)+' • '+esc(p.ref)+'<br>GCash ref no.: <b style="color:var(--tx)">'+esc(p.gref)+'</b></p><img class="shot" src="'+p.shot+'" alt="Proof">'+(p.status==="pending"?'<div class="row"><button class="ok big" onclick="setS(\''+p.id+'\',\'verified\')">Verify</button><button class="bad big" onclick="setS(\''+p.id+'\',\'rejected\')">Reject</button></div>':'<span class="tag t-'+p.status+'">'+p.status+'</span>')+'</div>';document.body.appendChild(m)}
+function closeM(){var m=document.getElementById("m");if(m)m.remove()}
+
+function linksView(){return '<h1>Pay Links</h1><div class="card"><b>New link to pay</b><label>Package</label><input id="lp" value="Standard Payout"><label>Price (₱)</label><input id="la" type="number" inputmode="decimal" value="1500"><label>Your GCash QR (optional)</label><input type="file" accept="image/*" onchange="pickQR(this)">'+(qrData?'<img class="qr" src="'+qrData+'">':'')+'<button class="big" onclick="addLink()">Create link</button></div>'+
+S.links.map(function(l){return '<div class="card"><div class="row sp"><div><b>'+esc(l.pkg)+'</b><div class="mut">'+esc(l.ref)+'</div></div><div class="amt">'+peso(l.price)+'</div></div><div class="row" style="margin-top:10px;flex-wrap:wrap"><button onclick="openPay(\''+l.id+'\')">Open as customer</button><button class="ghost" onclick="copyL(\''+l.id+'\')">Copy link</button><button class="bad" onclick="delL(\''+l.id+'\')">Delete</button></div></div>'}).join("")}
+function pickQR(i){if(i.files[0])shrink(i.files[0],function(d){qrData=d;var p=document.getElementById("lp").value,a=document.getElementById("la").value;render();document.getElementById("lp").value=p;document.getElementById("la").value=a})}
+function addLink(){var p=document.getElementById("lp").value.trim(),a=parseFloat(document.getElementById("la").value);if(!p||!(a>0))return toast("Enter package and price");
+var d=new Date(),ref="PL-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.floor(10000+Math.random()*89999);
+var l={id:uid(),pkg:p,price:a,ref:ref,qr:qrData};S.links.push(l);S.active=l.id;qrData="";if(save()){render();toast("Link created")}}
+function openPay(id){S.active=id;save();done=null;shotData="";go("pay")}
+function copyL(id){S.active=id;save();var u=location.href.split("#")[0]+"#pay";try{navigator.clipboard.writeText(u).then(function(){toast("Link copied – opens on this phone")},function(){toast(u)})}catch(e){toast(u)}}
+function delL(id){S.links=S.links.filter(function(l){return l.id!==id});if(S.active===id)S.active="";save();render()}
+function demo(){var l={id:uid(),pkg:"Standard Payout",price:1500,ref:"PL-20261208-98421",qr:""};S.links.push(l);S.active=l.id;
+var x=fakeQR("proof");[["Aisha Lee",1250,"4821907736218",1],["Mohit Kumar",3800,"4821907736244",10],["Sara Rahman",950,"4821907736218",25]].forEach(function(r){S.pays.push({id:uid(),linkId:l.id,name:r[0],gref:r[2],price:r[1],pkg:"Standard Payout",ref:"Order #"+(10300-r[3]),shot:x,status:"pending",ts:Date.now()-r[3]*6e4})});
+save();tab="dash";render();toast("Demo loaded – try Verify / Reject")}
+window.addEventListener("hashchange",function(){done=null;render()});
+load();render();
+</script></body></html>
