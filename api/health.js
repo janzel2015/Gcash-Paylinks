@@ -1,1 +1,1 @@
-module.exports=(req,res)=>res.status(200).json({ok:true,env:{adminPassword:!!(process.env.ADMIN_PASSWORD||process.env.SUPER_ADMIN_PASSWORD),adminMpin:!!process.env.ADMIN_MPIN}});
+module.exports=(req,res)=>res.status(200).json({ok:true,env:{adminPassword:!!(process.env.ADMIN_PASSWORD||process.env.SUPER_ADMIN_PASSWORD),adminMpin:!!process.env.ADMIN_MPIN,supabaseUrl:!!(process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL),supabaseServerKey:!!(process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY)}});
