@@ -8,15 +8,16 @@ async function rest(path,options={}){
  if(!r.ok){const e=new Error((data&&data.message)||"Supabase request failed");e.status=r.status;throw e}
  return data;
 }
-async function storageUpload(path,buffer,mime){
+async function storageUpload(bucket,path,buffer,mime){
  if(!ready())throw new Error("Supabase server environment is not configured");
- const r=await fetch(BASE+"/storage/v1/object/payment-proofs/"+path,{method:"POST",headers:{"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":mime,"x-upsert":"false"},body:buffer});
+ const r=await fetch(BASE+"/storage/v1/object/"+bucket+"/"+path,{method:"POST",headers:{"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":mime,"x-upsert":"false"},body:buffer});
  if(!r.ok)throw new Error("Could not store payment proof ("+r.status+")");
  return path;
 }
+function publicObjectUrl(bucket,path){return BASE+"/storage/v1/object/public/"+bucket+"/"+path;}
 async function signedProof(path){
  if(!path)return null;
  const r=await fetch(BASE+"/storage/v1/object/sign/payment-proofs/"+path,{method:"POST",headers:{"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:3600})});
  if(!r.ok)return null;const j=await r.json();return j.signedURL?(j.signedURL.startsWith("http")?j.signedURL:BASE+"/storage/v1"+j.signedURL):null;
 }
-module.exports={ready,rest,storageUpload,signedProof};
+module.exports={ready,rest,storageUpload,signedProof,publicObjectUrl};
