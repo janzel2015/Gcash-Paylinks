@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "GCash Paylinks",
+  "short_name": "Paylinks",
+  "description": "Create and manage GCash payment links.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5fb",
+  "theme_color": "#0b5cff",
+  "icons": [
+    { "src": "/icons/paylinks.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
