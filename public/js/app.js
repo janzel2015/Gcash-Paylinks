@@ -133,3 +133,12 @@ function linksView(){
  '<div class="row" style="margin-top:10px;flex-wrap:wrap"><button onclick="openPay(\''+l.id+'\')">Open as customer</button><button class="ghost" onclick="copyL(\''+l.id+'\')">Copy link</button><button class="bad" onclick="delL(\''+l.id+'\')">Delete link</button></div></div>'}).join(""):'<p class="mut">No paylinks for this site yet. Create one above.</p>');
 }
 function addLink(){var s=document.getElementById("ls").value.trim(),p=document.getElementById("lp").value.trim(),a=parseFloat(document.getElementById("la").value);if(!s)return toast("Enter site / page name");if(!p||!(a>0))return toast("Enter package and price");if(!qrData)return toast("Upload GCash QR for "+peso(a)+" first");toast("Creating link in Supabase...");apiPost({action:"create",site:s,pkg:p,price:a,qr:qrData}).then(function(d){if(!d.ok)return toast(d.error||"Create failed");qrData="";siteFilter=s;toast("Link created: "+d.link.ref);tab="links";load()}).catch(function(){toast("Create failed")})}
+
+/* Create separate page first, then paylinks under it */
+function createPage(){var s=prompt("Page / site name, e.g. Kap Print");if(!s||!s.trim())return;siteFilter=s.trim();tab="links";render();toast("Page ready: "+siteFilter+" - now create its paylinks below")}
+var _linksView=linksView;
+linksView=function(){
+ var h=_linksView();
+ h=h.replace('</div><div class="card"><b>Create paylink</b>','<button class="chip" onclick="createPage()">+ CREATE PAGE</button></div><div class="card"><b style="display:block;margin-bottom:6px">Create paylink'+(siteFilter!=="all"?' for '+esc(siteFilter):'')+'</b>');
+ return h;
+};
