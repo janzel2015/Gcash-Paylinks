@@ -142,3 +142,12 @@ linksView=function(){
  h=h.replace('</div><div class="card"><b>Create paylink</b>','<button class="chip" onclick="createPage()">+ CREATE PAGE</button></div><div class="card"><b style="display:block;margin-bottom:6px">Create paylink'+(siteFilter!=="all"?' for '+esc(siteFilter):'')+'</b>');
  return h;
 };
+
+/* Create separate page first, then paylinks under it */
+function createPage(){var s=prompt("Page / site name, e.g. Kap Print");if(!s||!s.trim())return;siteFilter=s.trim();tab="links";render();toast("Page ready: "+siteFilter+" - now create its paylinks below")}
+var _linksView=linksView;
+linksView=function(){
+ var h=_linksView();
+ h=h.replace('</div><div class="card"><b>Create paylink</b>','<button class="chip" onclick="createPage()">+ CREATE PAGE</button></div><div class="card"><b style="display:block;margin-bottom:6px">Create paylink'+(siteFilter!=="all"?' for '+esc(siteFilter):'')+'</b>');
+ return h;
+};
