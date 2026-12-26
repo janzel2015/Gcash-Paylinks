@@ -2,7 +2,7 @@
 const URL_=(process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL||"").replace(/\/$/,"");
 const KEY=process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SERVICE_ROLE_KEY||"";
 async function sb(path,opt={}){const r=await fetch(URL_+"/rest/v1/"+path,{...opt,headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=representation",...(opt.headers||{})}});const t=await r.text();let d;try{d=JSON.parse(t)}catch{d=t}if(!r.ok)throw new Error(typeof d==="string"?d:(d.message||JSON.stringify(d)));return d}
-const link=x=>({id:x.id,pkg:x.pkg,price:Number(x.price),ref:x.ref,qr:x.qr||"",active:x.active!==false});
+const link=x=>({id:x.id,pkg:x.pkg,price:Number(x.price),ref:x.ref,qr:x.qr||"",active:x.active!==false,site:x.site||"MVP WebView Apps"});
 const pay=x=>({id:x.id,linkId:x.package_id,name:x.name,gref:x.gref,price:Number(x.price),pkg:x.pkg,ref:x.ref,shot:x.shot||"",status:x.status,ts:new Date(x.created_at).getTime()});
 module.exports=async(req,res)=>{
  try{
@@ -34,7 +34,7 @@ module.exports=async(req,res)=>{
    const pkg=String(b.pkg||"").trim(),price=Number(b.price);
    if(!pkg||!(price>0))return res.status(400).json({ok:false,error:"Package name and amount required"});
    const d=new Date(),ref="PL-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.floor(10000+Math.random()*89999);
-   const ins=await sb("paylink_packages",{method:"POST",body:JSON.stringify({pkg,price,ref,qr:String(b.qr||"").slice(0,2000000),active:true})});
+   const ins=await sb("paylink_packages",{method:"POST",body:JSON.stringify({pkg,price,ref,qr:String(b.qr||"").slice(0,2000000),active:true,site:String(b.site||"MVP WebView Apps").trim()||"MVP WebView Apps"})});
    return res.json({ok:true,link:link(ins[0])});
   }
   if(b.action==="set_qr"){if(!String(b.qr||"").startsWith("data"+":"))return res.status(400).json({ok:false,error:"QR image required"});const u=await sb("paylink_packages?id=eq."+encodeURIComponent(b.id),{method:"PATCH",body:JSON.stringify({qr:String(b.qr).slice(0,2000000)})});return res.json({ok:true,link:link(u[0])})}
@@ -49,6 +49,7 @@ module.exports=async(req,res)=>{
   return res.status(400).json({ok:false,error:"Unknown action"});
  }catch(e){return res.status(500).json({ok:false,error:e.message})}
 };
+
 
 
 
