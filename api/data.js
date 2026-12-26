@@ -37,6 +37,7 @@ module.exports=async(req,res)=>{
    const ins=await sb("paylink_packages",{method:"POST",body:JSON.stringify({pkg,price,ref,qr:String(b.qr||"").slice(0,2000000),active:true})});
    return res.json({ok:true,link:link(ins[0])});
   }
+  if(b.action==="set_qr"){if(!String(b.qr||"").startsWith("data"+":"))return res.status(400).json({ok:false,error:"QR image required"});const u=await sb("paylink_packages?id=eq."+encodeURIComponent(b.id),{method:"PATCH",body:JSON.stringify({qr:String(b.qr).slice(0,2000000)})});return res.json({ok:true,link:link(u[0])})}
   if(b.action==="toggle"){const u=await sb("paylink_packages?id=eq."+encodeURIComponent(b.id),{method:"PATCH",body:JSON.stringify({active:!!b.active})});return res.json({ok:true,link:link(u[0])})}
   if(b.action==="delete"){await sb("paylink_packages?id=eq."+encodeURIComponent(b.id),{method:"DELETE"});return res.json({ok:true})}
   if(b.action==="set_status"){
@@ -47,5 +48,6 @@ module.exports=async(req,res)=>{
   return res.status(400).json({ok:false,error:"Unknown action"});
  }catch(e){return res.status(500).json({ok:false,error:e.message})}
 };
+
 
 

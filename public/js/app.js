@@ -100,3 +100,14 @@ function openPay(id){var l=S.links.find(function(x){return x.id===id});if(l)loca
 function delL(id){if(!confirm_())return;apiPost({action:"delete",id:id}).then(function(d){if(!d.ok)return toast(d.error||"Delete failed");toast("Link deleted");load()})}
 function demo(){toast("Demo disabled - data is in Supabase now")}
 load();
+
+/* Per-package 【entity-GCash¦canonical_name=GCash】 QR upload to Supabase */
+function uploadQR(id,i){if(!i.files[0])return;shrink(i.files[0],function(d){toast("Uploading QR to Supabase...");apiPost({action:"set_qr",id:id,qr:d}).then(function(r){if(!r.ok)return toast(r.error||"QR upload failed");toast("QR saved for this package");load()}).catch(function(){toast("QR upload failed")})})}
+function linksView(){return '<h1>Pay Links</h1><div class="card"><b>New link to pay</b><label>Package</label><input id="lp" value="Standard Payout"><label>Price (P)</label><input id="la" type="number" inputmode="decimal" value="149"><label>Your 【entity-GCash¦canonical_name=GCash】 QR for this exact price</label><input type="file" accept="image/*" onchange="pickQR(this)">'+(qrData?'<img class="qr" src="'+qrData+'">':'<p class="mut">Upload the QR generated for this amount in 【entity-GCash¦canonical_name=GCash】.</p>')+'<button class="big" onclick="addLink()">Create link</button></div>'+
+S.links.map(function(l){return '<div class="card"><div class="row sp"><div><b>'+esc(l.pkg)+'</b><div class="mut">'+esc(l.ref)+' <a href="#" onclick="copyText(\''+esc(l.ref)+'\');return false">Copy ref</a></div></div><div class="amt">'+peso(l.price)+'</div></div>'+
+(l.qr?'<div style="text-align:center"><img class="qr" src="'+l.qr+'" alt="GCash QR"><p class="mut" style="color:var(--ok)">QR uploaded for '+peso(l.price)+'</p></div>':'<p style="color:var(--bad);font-weight:700">NO QR UPLOADED - do not share this link yet</p>')+
+'<label>Upload / replace GCash QR for '+peso(l.price)+'</label><input type="file" accept="image/*" onchange="uploadQR(\''+l.id+'\',this)">'+
+'<div class="row" style="margin-top:10px;flex-wrap:wrap"><button onclick="openPay(\''+l.id+'\')">Open as customer</button><button class="ghost" onclick="copyL(\''+l.id+'\')">Copy link</button><button class="bad" onclick="delL(\''+l.id+'\')">Delete</button></div></div>'}).join("")}
+
+/* Admin create link: QR required, saved to Supabase */
+function addLink(){var p=document.getElementById("lp").value.trim(),a=parseFloat(document.getElementById("la").value);if(!p||!(a>0))return toast("Enter package and price");if(!qrData)return toast("Upload GCash QR for "+peso(a)+" first");toast("Creating link in Supabase...");apiPost({action:"create",pkg:p,price:a,qr:qrData}).then(function(d){if(!d.ok)return toast(d.error||"Create failed");qrData="";toast("Link created: "+d.link.ref);tab="links";load()}).catch(function(){toast("Create failed")})}
