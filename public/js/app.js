@@ -77,3 +77,26 @@ window.addEventListener("hashchange",function(){done=null;render()});
 try{var th=localStorage.getItem("paylinks_theme");if(th)document.documentElement.setAttribute("data-theme",th)}catch(e){}
 try{adminOk=sessionStorage.getItem("paylinks_admin")==="1"}catch(e){}
 load();render();
+
+/* Supabase mode: overrides localStorage functions above */
+var REF=new URLSearchParams(location.search).get("ref"),loadedAdmin=false;
+function save(){return true}
+function apiPost(body){return fetch("/api/data",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json()})}
+function load(){
+ if(route()==="pay"){
+  if(done){fetch("/api/data?payment="+encodeURIComponent(done)).then(function(r){return r.json()}).then(function(d){if(d.ok){var p=S.pays.find(function(x){return x.id===done});if(p&&p.status!==d.payment.status){p.status=d.payment.status;render()}}}).catch(function(){});return}
+  if(REF)fetch("/api/data?ref="+encodeURIComponent(REF)).then(function(r){return r.json()}).then(function(d){if(d.ok){S.links=[d.link];S.active=d.link.id}else{S.links=[];toast(d.error||"Package not found")}render()}).catch(function(){toast("Cannot load package")});
+  return;
+ }
+ if(adminOk)fetch("/api/data").then(function(r){return r.json()}).then(function(d){if(d.ok){S.links=d.links;S.pays=d.pays;render()}else toast(d.error||"Load failed")}).catch(function(){toast("Cannot load data")});
+}
+var _render=render;
+render=function(){if(adminOk&&!loadedAdmin&&route()!=="pay"){loadedAdmin=true;load()}_render()};
+function addLink(){var p=document.getElementById("lp").value.trim(),a=parseFloat(document.getElementById("la").value);if(!p||!(a>0))return toast("Enter package and price");toast("Saving to Supabase...");apiPost({action:"create",pkg:p,price:a,qr:qrData}).then(function(d){if(!d.ok)return toast(d.error||"Save failed");qrData="";toast("Link created in Supabase");load()}).catch(function(){toast("Save failed")})}
+function submitPay(){var L=S.links.find(function(l){return l.id===S.active})||S.links[0],n=document.getElementById("cn").value.trim(),r=document.getElementById("cr").value.replace(/\s/g,"");if(!L)return toast("Package not loaded");if(!n)return toast("Enter your name");if(!/^[0-9]{13}$/.test(r))return toast("GCash ref must be exactly 13 digits");if(!shotData)return toast("Upload your payment screenshot");toast("Submitting...");apiPost({action:"submit",ref:L.ref,name:n,gref:r,shot:shotData}).then(function(d){if(!d.ok)return toast(d.error||"Submit failed");S.pays.unshift(d.payment);done=d.payment.id;shotData="";render()}).catch(function(){toast("Submit failed")})}
+function setS(id,s){apiPost({action:"set_status",id:id,status:s}).then(function(d){if(!d.ok)return toast(d.error||"Update failed");closeM();toast(s==="verified"?"Payment verified":"Payment rejected");load()}).catch(function(){toast("Update failed")})}
+function copyL(id){var l=S.links.find(function(x){return x.id===id});if(!l)return;var u=location.origin+location.pathname+"?ref="+encodeURIComponent(l.ref)+"#pay";try{navigator.clipboard.writeText(u).then(function(){toast("Link copied - works on any phone")},function(){toast(u)})}catch(e){toast(u)}}
+function openPay(id){var l=S.links.find(function(x){return x.id===id});if(l)location.href=location.pathname+"?ref="+encodeURIComponent(l.ref)+"#pay"}
+function delL(id){if(!confirm_())return;apiPost({action:"delete",id:id}).then(function(d){if(!d.ok)return toast(d.error||"Delete failed");toast("Link deleted");load()})}
+function demo(){toast("Demo disabled - data is in Supabase now")}
+load();
